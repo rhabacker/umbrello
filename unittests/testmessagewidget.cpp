@@ -53,4 +53,55 @@ void TestMessageWidget::test_selfMessageResizeArea()
     QVERIFY(!message.inResizeArea(&event));
 }
 
+void TestMessageWidget::test_nestedActivationStacking()
+{
+    UMLFolder folder(QStringLiteral("testfolder"));
+    UMLView view(&folder);
+    UMLScene *scene = view.umlScene();
+    scene->setType(Uml::DiagramType::Sequence);
+
+    UMLObject caller(nullptr);
+    UMLObject receiver(nullptr);
+    ObjectWidget callerWidget(scene, &caller);
+    ObjectWidget receiverWidget(scene, &receiver);
+    receiverWidget.setX(200);
+    scene->addWidgetCmd(&callerWidget);
+    scene->addWidgetCmd(&receiverWidget);
+
+    const auto synchronous = Uml::SequenceMessage::Synchronous;
+    TestableMessageWidget inner(scene, &receiverWidget, &receiverWidget, 240, synchronous);
+    TestableMessageWidget middle(scene, &receiverWidget, &receiverWidget, 200, synchronous);
+    TestableMessageWidget outer(scene, &callerWidget, &receiverWidget, 150, synchronous);
+    scene->addWidgetCmd(&inner);
+    scene->addWidgetCmd(&middle);
+    scene->addWidgetCmd(&outer);
+
+    // Resizing makes earlier calls enclose calls that were added first.
+    outer.setSize(outer.width(), 160);
+    middle.setSize(middle.width(), 80);
+    QVERIFY(inner.zValue() > middle.zValue());
+    QVERIFY(middle.zValue() > outer.zValue());
+
+    const auto click = [scene](const QPointF& point) {
+        QGraphicsSceneMouseEvent press(QEvent::GraphicsSceneMousePress);
+        press.setButton(Qt::LeftButton);
+        press.setButtons(Qt::LeftButton);
+        press.setScenePos(point);
+        QCoreApplication::sendEvent(scene, &press);
+
+        QGraphicsSceneMouseEvent release(QEvent::GraphicsSceneMouseRelease);
+        release.setButton(Qt::LeftButton);
+        release.setScenePos(point);
+        QCoreApplication::sendEvent(scene, &release);
+    };
+
+    click(QPointF(outer.x() + outer.width() / 2, outer.y() + 30));
+    QVERIFY(outer.isSelected());
+    QVERIFY(middle.zValue() > outer.zValue());
+
+    click(QPointF(middle.x() + middle.width() / 2, middle.y() + 4));
+    QVERIFY(middle.isSelected());
+    QVERIFY(inner.zValue() > middle.zValue());
+}
+
 QTEST_MAIN(TestMessageWidget)

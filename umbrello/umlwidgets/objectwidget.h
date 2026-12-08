@@ -62,6 +62,8 @@ public:
 
     void messageAdded(MessageWidget* message);
     void messageRemoved(MessageWidget* message);
+    bool hasNestedActivation(MessageWidget* message) const;
+    void updateActivationStacking();
 
     bool canTabUp();
 

@@ -133,6 +133,7 @@ void MessageWidget::init()
     m_ignoreSnapComponentSizeToGrid = true;
     m_pOw[Uml::RoleType::A] = m_pOw[Uml::RoleType::B] = nullptr;
     m_pFText = nullptr;
+    connect(this, &QGraphicsObject::yChanged, this, &MessageWidget::updateActivationStacking);
 }
 
 /**
@@ -167,6 +168,31 @@ void MessageWidget::setY(qreal y)
         setTextPosition();
         Q_EMIT sigMessageMoved();
     }
+}
+
+void MessageWidget::setSize(qreal width, qreal height)
+{
+    const qreal oldHeight = this->height();
+    UMLWidget::setSize(width, height);
+    if (this->height() != oldHeight)
+        updateActivationStacking();
+}
+
+void MessageWidget::updateActivationStacking()
+{
+    if (m_sequenceMessageType == Uml::SequenceMessage::Synchronous && m_pOw[Uml::RoleType::B])
+        m_pOw[Uml::RoleType::B]->updateActivationStacking();
+}
+
+void MessageWidget::toForeground()
+{
+    // Keep self-calls visible when selecting their enclosing activation.
+    if (m_sequenceMessageType == Uml::SequenceMessage::Synchronous && m_pOw[Uml::RoleType::B]
+            && m_pOw[Uml::RoleType::B]->hasNestedActivation(this))
+        return;
+
+    UMLWidget::toForeground();
+    updateActivationStacking();
 }
 
 /**
@@ -905,6 +931,7 @@ bool MessageWidget::activate(IDChangeLog  */*Log = nullptr*/)
 
     // Calculate the size and position of the message widget
     calculateDimensions();
+    updateActivationStacking();
 
     // Position the floating text accordingly
     setTextPosition();
@@ -1269,6 +1296,7 @@ void MessageWidget::cleanup()
 void MessageWidget::setSelected(bool _select)
 {
     UMLWidget::setSelected(_select);
+    updateActivationStacking();
     if(!m_pFText || m_pFText->displayText().isEmpty())
         return;
     if(isSelected() && m_pFText->isSelected())

@@ -29,6 +29,8 @@
 #include <QValidator>
 #include <QXmlStreamWriter>
 
+#include <algorithm>
+
 #define O_MARGIN  5
 #define O_WIDTH  40
 #define A_WIDTH  20
@@ -575,6 +577,44 @@ void ObjectWidget::messageRemoved(MessageWidget* message)
     if (m_messages.removeAll(message) == false) {
         logError1("ObjectWidget::messageAdded(%1) missing entry", message->name());
         return ;
+    }
+}
+
+static bool isNestedActivation(MessageWidget* inner, MessageWidget* outer)
+{
+    return inner->sequenceMessageType() == Uml::SequenceMessage::Synchronous
+        && inner->isSelf()
+        && inner->objectWidget(Uml::RoleType::B) == outer->objectWidget(Uml::RoleType::B)
+        && inner->y() > outer->y()
+        && inner->y() < outer->y() + outer->height();
+}
+
+bool ObjectWidget::hasNestedActivation(MessageWidget* message) const
+{
+    return std::any_of(m_messages.cbegin(), m_messages.cend(), [message](MessageWidget* other) {
+        return isNestedActivation(other, message);
+    });
+}
+
+void ObjectWidget::updateActivationStacking()
+{
+    MessageWidgetList activations;
+    for (MessageWidget* message : m_messages) {
+        if (message->sequenceMessageType() == Uml::SequenceMessage::Synchronous
+                && message->objectWidget(Uml::RoleType::B) == this)
+            activations.append(message);
+    }
+
+    // Visit enclosing activations first so each raise carries through to deeper calls.
+    std::sort(activations.begin(), activations.end(), [](const MessageWidget* left, const MessageWidget* right) {
+        return left->y() < right->y();
+    });
+    for (auto outer = activations.cbegin(); outer != activations.cend(); ++outer) {
+        const qreal bottom = (*outer)->y() + (*outer)->height();
+        for (auto inner = outer + 1; inner != activations.cend() && (*inner)->y() < bottom; ++inner) {
+            if (isNestedActivation(*inner, *outer) && (*inner)->zValue() <= (*outer)->zValue())
+                (*inner)->setZValue((*outer)->zValue() + 1.0);
+        }
     }
 }
 

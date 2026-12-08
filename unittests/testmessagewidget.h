@@ -15,6 +15,7 @@ class TestMessageWidget : public TestBase
 
 private Q_SLOTS:
     void test_selfMessageResizeArea();
+    void test_nestedActivationStacking();
 };
 
 #endif // TESTMESSAGEWIDGET_H

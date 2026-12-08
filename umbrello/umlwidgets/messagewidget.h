@@ -47,6 +47,8 @@ public:
     virtual ~MessageWidget();
 
     virtual void setY(qreal y);
+    using UMLWidget::setSize;
+    void setSize(qreal width, qreal height) override;
 
     //---------- LinkWidget Interface methods implementation from here on.
 
@@ -147,6 +149,7 @@ public:
     virtual bool showPropertiesDialog();
 
 protected:
+    void toForeground() override;
     virtual void moveWidgetBy(qreal diffX, qreal diffY);
     virtual void constrainMovementForAllWidgets(qreal &diffX, qreal &diffY);
 
@@ -182,6 +185,7 @@ private:
     qreal constrainPositionY(qreal diffY);
 
     void init();
+    void updateActivationStacking();
 
     QPointer<ObjectWidget> m_pOw[2];
     FloatingTextWidget * m_pFText;
